@@ -1,0 +1,7 @@
+dist-newstyle/
+*.o
+*.hi
+*.html
+deps/
+.ghc.environment.*
+devlog
