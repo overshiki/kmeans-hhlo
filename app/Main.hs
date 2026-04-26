@@ -3,20 +3,14 @@
 
 module Main (main) where
 
-import Data.Proxy
 import GHC.Float (float2Double)
-import GHC.TypeLits
 import System.Random
-import qualified Data.Vector.Storable as V
 
-import HHLO.IR.Pretty (render)
-import HHLO.Runtime.Buffer (toDeviceF32, fromDeviceF32)
-import HHLO.Runtime.Compile (compileWithOptions, defaultCompileOptions)
-import HHLO.Runtime.Execute (execute)
+import HHLO.Core.Types (DType(..))
+import HHLO.Session
 
 import KMeans
 import Plot
-import PJRT
 
 -- ---------------------------------------------------------------------------
 -- Host-side data generation
@@ -65,28 +59,19 @@ assignLabelsHost points centers =
 
 main :: IO ()
 main = do
-    putStrLn "generating blobs"
     let gen         = mkStdGen 42
         points      = generateBlobs gen
-        initCenters = take (fromIntegral (k * d)) points
+        initCenters = take 6 points
 
-    putStrLn "start kmeans"
-    withPJRTCPU $ \api client -> do
+    withCPU $ \sess -> do
         -- Compile
-        exec <- compileWithOptions api client (render kmeansModule) defaultCompileOptions
+        compiled <- compile sess kmeansModule
 
-        -- Upload
-        dataBuf <- toDeviceF32 api client (V.fromList points)
-                          [fromIntegral n, fromIntegral d]
-        initBuf <- toDeviceF32 api client (V.fromList initCenters)
-                          [fromIntegral k, fromIntegral d]
-
-        -- Execute (single device call — loop runs on-device)
-        [centersBuf] <- execute api exec [dataBuf, initBuf]
-
-        -- Download
-        centersVec <- fromDeviceF32 api centersBuf (fromIntegral (k * d))
-        let centers = V.toList centersVec
+        -- Upload, execute, and download in one call
+        let dataHost = hostFromList @'[N, D] @F32 points
+            initHost = hostFromList @'[K, D] @F32 initCenters
+        centersHost <- run sess compiled (dataHost, initHost) :: IO (HostTensor '[K, D] F32)
+        let centers = hostToList centersHost
 
         -- Assign labels on host for plotting
         let labels = assignLabelsHost points centers
@@ -96,7 +81,3 @@ main = do
 
         plot xs ys cs
         putStrLn "Wrote kmeans.html"
-  where
-    n = natVal (Proxy @N)
-    d = natVal (Proxy @D)
-    k = natVal (Proxy @K)

@@ -17,8 +17,9 @@ import Prelude hiding (compare, sqrt)
 import GHC.TypeLits
 import HHLO.Core.Types
 import HHLO.EDSL.Ops
-import HHLO.IR.AST
+import HHLO.IR.AST (Module)
 import HHLO.IR.Builder
+import HHLO.ModuleBuilder
 
 -- ---------------------------------------------------------------------------
 -- Shape parameters (known at compile time)
@@ -168,15 +169,5 @@ lloyd dat initCenters = do
 -- ---------------------------------------------------------------------------
 
 kmeansModule :: Module
-kmeansModule = moduleFromBuilder @'[K, D] @F32 "main"
-    [ FuncArg "data"        (TensorType [n, d] F32)
-    , FuncArg "init_centers"(TensorType [k, d] F32)
-    ]
-    $ do
-        dat   <- arg @'[N, D] @F32
-        initC <- arg @'[K, D] @F32
-        lloyd dat initC
-  where
-    n = natVal (Proxy @N)
-    d = natVal (Proxy @D)
-    k = natVal (Proxy @K)
+kmeansModule = buildModule @2 @1 "main" $ \dat initC ->
+    lloyd dat initC

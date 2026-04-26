@@ -40,15 +40,13 @@ executable kmeans-hhlo
     other-modules:
         KMeans
         Plot
-        PJRT
     build-depends:
         base        >= 4.18.2.1 && < 4.20
-      , hhlo        >= 0.3.0.0  && < 0.4
+      , hhlo        >= 0.4.0.0  && < 0.5
       , text        >= 2.0      && < 2.2
       , vector      >= 0.13     && < 0.14
       , hvega       >= 0.12     && < 0.14
       , random      >= 1.2      && < 1.3
-      , directory   >= 1.3      && < 1.4
     hs-source-dirs:   app
     default-language: Haskell2010
     default-extensions:
